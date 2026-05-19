@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── Users ────────────────────────────────────────────────────────────────────
+
+model User {
+  id         String   @id @default(cuid())
+  supabaseId String   @unique
+  email      String   @unique
+  name       String
+  phone      String?
+  address    String?
+  role       Role     @default(CUSTOMER)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  orders     Order[]
+}
+
+enum Role {
+  CUSTOMER
+  DRIVER
+  MERCHANT
+  ADMIN
+}
+
+// ─── Stores ───────────────────────────────────────────────────────────────────
+
+model Store {
+  id                    String     @id @default(cuid())
+  slug                  String     @unique   // "shoppers", "ebgames", etc.
+  name                  String
+  logoUrl               String?
+  tagline               String?
+  address               String     @default("")
+  distance              String     @default("1 km")
+  deliveryFee           Float      @default(3.99)
+  freeDeliveryThreshold Float      @default(40)
+  minOrder              Float      @default(10)
+  rating                Float      @default(4.5)
+  reviewCount           Int        @default(0)
+  isOpen                Boolean    @default(true)
+  openTime              String?
+  deliveryTimeMin       Int        @default(25)
+  deliveryTimeMax       Int        @default(35)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  products              Product[]
+  orders                Order[]
+  categories            StoreCategory[]
+}
+
+model StoreCategory {
+  id      String @id @default(cuid())
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug    String // "health", "beauty", etc.
+  name    String // "Health & Medicine"
+  sortOrder Int   @default(0)
+}
+
+// ─── Products ─────────────────────────────────────────────────────────────────
+
+model Product {
+  id            String      @id @default(cuid())
+  storeId       String
+  store         Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  categoryId    String
+  name          String
+  brand         String
+  price         Float
+  originalPrice Float?
+  unit          String
+  imageUrl      String?
+  badge         String?     // "SALE" | "POPULAR" | "BESTSELLER" | "NEW" | null
+  rating        Float       @default(4.5)
+  reviews       Int         @default(0)
+  inStock       Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  orderItems    OrderItem[]
+}
+
+// ─── Orders ───────────────────────────────────────────────────────────────────
+
+model Order {
+  id          String      @id @default(cuid())
+  customerId  String
+  customer    User        @relation(fields: [customerId], references: [id])
+  storeId     String
+  store       Store       @relation(fields: [storeId], references: [id])
+  driverId    String?
+  status      OrderStatus @default(PENDING)
+  subtotal    Float
+  deliveryFee Float
+  taxes       Float
+  total       Float
+  address     String
+  phone       String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  items       OrderItem[]
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  ACCEPTED
+  AT_STORE
+  PICKED_UP
+  EN_ROUTE
+  DELIVERED
+  CANCELLED
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [productId], references: [id])
+  qty         Int
+  priceAtTime Float
+}
